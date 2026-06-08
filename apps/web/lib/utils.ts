@@ -1,0 +1,11 @@
+import { type ClassValue, clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
+export function formatNumber(n: number): string { if (n>=1e9) return `${(n/1e9).toFixed(1)}B`; if (n>=1e6) return `${(n/1e6).toFixed(1)}M`; if (n>=1e3) return `${(n/1e3).toFixed(1)}K`; return n.toString(); }
+export function formatDuration(s: number): string { const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=Math.floor(s%60); return h>0 ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}` : `${m}:${String(sec).padStart(2,'0')}`; }
+export function formatTimeAgo(dateStr: string): string { const d=new Date(dateStr), diff=Math.floor((Date.now()-d.getTime())/1000); if (diff<60) return 'just now'; if (diff<3600) return `${Math.floor(diff/60)}m ago`; if (diff<86400) return `${Math.floor(diff/3600)}h ago`; if (diff<604800) return `${Math.floor(diff/86400)}d ago`; if (diff<2592000) return `${Math.floor(diff/604800)}w ago`; if (diff<31536000) return `${Math.floor(diff/2592000)}mo ago`; return `${Math.floor(diff/31536000)}y ago`; }
+export function formatBytes(b: number): string { if (b>=1e12) return `${(b/1e12).toFixed(1)} TB`; if (b>=1e9) return `${(b/1e9).toFixed(1)} GB`; if (b>=1e6) return `${(b/1e6).toFixed(1)} MB`; return `${(b/1e3).toFixed(1)} KB`; }
+export function generateAvatarFallback(name: string): string { return name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2); }
+export function debounce<T extends (...args: unknown[]) => void>(fn: T, delay: number): T { let t: ReturnType<typeof setTimeout>; return ((...args: unknown[]) => { clearTimeout(t); t=setTimeout(()=>fn(...args),delay); }) as T; }
+export async function checkWebXRSupport(): Promise<boolean> { if (typeof navigator==='undefined'||!navigator.xr) return false; try { return await navigator.xr.isSessionSupported('immersive-vr'); } catch { return false; } }
+export function detectHeadset(): string | null { if (typeof navigator==='undefined') return null; const ua=navigator.userAgent.toLowerCase(); if (ua.includes('quest 3')) return 'quest3'; if (ua.includes('quest 2')) return 'quest2'; if (ua.includes('vive')) return 'vive'; if (ua.includes('index')) return 'index'; if (ua.includes('visionos')) return 'visionpro'; return null; }

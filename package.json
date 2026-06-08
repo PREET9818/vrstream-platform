@@ -1,0 +1,27 @@
+{
+  "name": "vrstream",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "db:migrate": "pnpm --filter @vrstream/db migrate:dev",
+    "db:generate": "pnpm --filter @vrstream/db generate",
+    "db:seed": "pnpm --filter @vrstream/db seed"
+  },
+  "devDependencies": {
+    "turbo": "^1.13.0",
+    "prettier": "^3.2.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.3.0",
+    "eslint": "^8.57.0"
+  },
+  "engines": { "node": ">=20.0.0", "pnpm": ">=8.0.0" },
+  "packageManager": "pnpm@8.15.0"
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@vrstream/payment-service",
+  "version": "1.0.0",
+  "scripts": { "dev": "tsx watch src/index.ts", "build": "tsc", "start": "node dist/index.js" },
+  "dependencies": { "@fastify/cors": "^9.0.0", "@prisma/client": "^5.10.0", "dotenv": "^16.4.0", "fastify": "^4.27.0", "pino": "^8.19.0", "stripe": "^14.20.0" },
+  "devDependencies": { "@types/node": "^20.0.0", "prisma": "^5.10.0", "tsx": "^4.7.0", "typescript": "^5.3.0" }
+}

@@ -1,0 +1,61 @@
+global:
+  imageRegistry: ghcr.io/vrstream
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+
+replicaCount:
+  authService: 2
+  contentService: 3
+  uploadService: 2
+  vrSessionService: 3
+  notificationService: 2
+  web: 2
+
+resources:
+  authService:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  contentService:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits: { cpu: 1000m, memory: 1Gi }
+  vrSessionService:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits: { cpu: 2000m, memory: 2Gi }
+  web:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "500g"
+  hosts:
+    api: api.vrstream.io
+    web: vrstream.io
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+postgresql:
+  enabled: false
+  external:
+    host: ""
+    port: 5432
+    database: vrstream
+
+redis:
+  enabled: false
+  external:
+    host: ""
+    port: 6379
+
+kafka:
+  enabled: false
+  external:
+    brokers: ""

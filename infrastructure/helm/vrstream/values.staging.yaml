@@ -1,0 +1,14 @@
+global:
+  imageRegistry: ghcr.io/vrstream
+  imageTag: latest
+replicaCount:
+  authService: 1
+  contentService: 1
+  uploadService: 1
+  vrSessionService: 1
+  notificationService: 1
+  web: 1
+ingress:
+  hosts:
+    api: staging-api.vrstream.io
+    web: staging.vrstream.io

@@ -1,0 +1,1 @@
+import crypto from "node:crypto"; export function signCdnUrl(videoId: string, ttlSeconds: number): string { const exp = Math.floor(Date.now() / 1000) + ttlSeconds; const sig = crypto.createHmac("sha256", process.env.CDN_SIGNING_SECRET ?? "dev").update(`${videoId}:${exp}`).digest("hex").slice(0,16); return `${sig}.${exp}`; }

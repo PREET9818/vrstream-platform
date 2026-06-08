@@ -1,0 +1,12 @@
+global:
+  imageRegistry: ghcr.io/vrstream
+replicaCount:
+  authService: 3
+  contentService: 5
+  uploadService: 3
+  vrSessionService: 5
+  notificationService: 3
+  web: 4
+autoscaling:
+  enabled: true
+  maxReplicas: 50

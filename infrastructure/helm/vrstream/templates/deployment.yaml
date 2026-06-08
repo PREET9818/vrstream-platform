@@ -1,0 +1,42 @@
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vrstream-{{ $name }}
+  labels:
+    app: vrstream-{{ $name }}
+    chart: {{ $.Chart.Name }}-{{ $.Chart.Version }}
+spec:
+  replicas: {{ index $.Values.replicaCount $name | default 2 }}
+  selector:
+    matchLabels:
+      app: vrstream-{{ $name }}
+  template:
+    metadata:
+      labels:
+        app: vrstream-{{ $name }}
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.global.imageRegistry }}-{{ $name }}:{{ $.Values.global.imageTag }}"
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: {{ $svc.port }}
+          envFrom:
+            - secretRef:
+                name: vrstream-{{ $name }}-secrets
+          resources: {{ toYaml (index $.Values.resources $name | default dict) | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ $svc.port }}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ $svc.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+{{- end }}

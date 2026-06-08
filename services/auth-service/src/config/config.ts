@@ -1,0 +1,5 @@
+import { z } from 'zod'; import dotenv from 'dotenv'; dotenv.config();
+const s = z.object({ NODE_ENV: z.enum(['development','staging','production']).default('development'), PORT: z.coerce.number().default(3001), DATABASE_URL: z.string().default('postgresql://vrstream:vrstream_dev_password@localhost:5432/vrstream'), REDIS_URL: z.string().default('redis://localhost:6379'), JWT_PRIVATE_KEY: z.string().default(''), JWT_PUBLIC_KEY: z.string().default(''), JWT_ISSUER: z.string().default('https://vrstream.io'), JWT_AUDIENCE: z.string().default('vrstream-api'), REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(30), ALLOWED_ORIGINS: z.string().default('http://localhost:3000'), BCRYPT_ROUNDS: z.coerce.number().default(12), EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().default(24), PASSWORD_RESET_TTL_HOURS: z.coerce.number().default(1), AWS_REGION: z.string().default('us-east-1'), SES_FROM_EMAIL: z.string().default('noreply@vrstream.io'), APP_URL: z.string().default('http://localhost:3000') });
+const r = s.safeParse(process.env);
+if (!r.success) { console.error('Bad env:', r.error.flatten()); process.exit(1); }
+export const config = r.data;

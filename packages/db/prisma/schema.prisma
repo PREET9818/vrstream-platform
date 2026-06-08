@@ -1,0 +1,610 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  user
+  creator
+  moderator
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+  banned
+  deleted
+}
+
+enum VRType {
+  equirectangular_mono
+  equirectangular_stereo
+  cubemap
+  vr180
+}
+
+enum VideoStatus {
+  uploading
+  processing
+  moderation_review
+  active
+  rejected
+  deleted
+  private
+  unlisted
+}
+
+enum VideoVisibility {
+  public
+  unlisted
+  private
+  subscribers_only
+}
+
+enum AudioType {
+  ambisonics
+  spatial
+  stereo
+  mono
+}
+
+enum PlaylistVisibility {
+  public
+  unlisted
+  private
+}
+
+enum NotificationType {
+  new_video
+  new_comment
+  comment_reply
+  video_liked
+  channel_milestone
+  vr_room_invite
+  subscription_confirm
+  payout_processed
+  video_moderated
+  new_subscriber
+}
+
+enum VRRoomStatus {
+  active
+  ended
+}
+
+enum ReportStatus {
+  pending
+  reviewing
+  actioned
+  dismissed
+}
+
+enum PayoutStatus {
+  pending
+  processing
+  paid
+  failed
+}
+
+enum OAuthProvider {
+  google
+  meta
+  apple
+  github
+}
+
+enum ContentType {
+  video
+  comment
+  channel
+}
+
+enum SubscriptionTier {
+  free
+  premium
+  enterprise
+}
+
+enum BillingPeriod {
+  monthly
+  annual
+}
+
+model User {
+  id                   String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username             String     @unique @db.VarChar(32)
+  email                String     @unique @db.VarChar(255)
+  emailVerified        Boolean    @default(false) @map("email_verified")
+  passwordHash         String?    @map("password_hash")
+  displayName          String?    @map("display_name") @db.VarChar(64)
+  avatarUrl            String?    @map("avatar_url")
+  bio                  String?
+  countryCode          String?    @map("country_code") @db.Char(2)
+  dateOfBirth          DateTime?  @map("date_of_birth") @db.Date
+  role                 UserRole   @default(user)
+  status               UserStatus @default(active)
+  vrAvatarUrl          String?    @map("vr_avatar_url")
+  preferredEnvironment String     @default("void") @map("preferred_environment")
+  headsetType          String?    @map("headset_type")
+  storageQuotaBytes    BigInt     @default(549755813888) @map("storage_quota_bytes")
+  storageUsedBytes     BigInt     @default(0) @map("storage_used_bytes")
+  createdAt            DateTime   @default(now()) @map("created_at")
+  updatedAt            DateTime   @updatedAt @map("updated_at")
+  lastLoginAt          DateTime?  @map("last_login_at")
+
+  oauthAccounts        OAuthAccount[]
+  refreshTokens        RefreshToken[]
+  channels             Channel[]
+  uploadedVideos       Video[]            @relation("VideoUploader")
+  likes                Like[]
+  comments             Comment[]
+  watchHistory         WatchHistory[]
+  watchLater           WatchLater[]
+  subscriptions        Subscription[]     @relation("Subscriber")
+  playlists            Playlist[]
+  notifications        Notification[]     @relation("NotificationRecipient")
+  sentNotifications    Notification[]     @relation("NotificationSender")
+  vrSessions           VRSession[]
+  hostedVRRooms        VRRoom[]           @relation("VRRoomHost")
+  vrRoomParticipations VRRoomParticipant[]
+  contentReports       ContentReport[]    @relation("Reporter")
+  moderationActions    ModerationAction[] @relation("Moderator")
+  reviewedReports      ContentReport[]    @relation("Reviewer")
+  userSubscription     UserSubscription?
+  sentTips             Tip[]              @relation("TipSender")
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model OAuthAccount {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  provider       OAuthProvider
+  providerUserId String        @map("provider_user_id")
+  accessToken    String?       @map("access_token")
+  refreshToken   String?       @map("refresh_token")
+  expiresAt      DateTime?     @map("expires_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@map("oauth_accounts")
+}
+
+model RefreshToken {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  tokenHash         String   @unique @map("token_hash") @db.VarChar(64)
+  expiresAt         DateTime @map("expires_at")
+  deviceFingerprint String?  @map("device_fingerprint")
+  ipAddress         String?  @map("ip_address")
+  userAgent         String?  @map("user_agent")
+  revoked           Boolean  @default(false)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Channel {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId         String   @map("owner_id") @db.Uuid
+  handle          String   @unique @db.VarChar(32)
+  name            String   @db.VarChar(64)
+  description     String?
+  bannerUrl       String?  @map("banner_url")
+  avatarUrl       String?  @map("avatar_url")
+  trailerVideoId  String?  @map("trailer_video_id") @db.Uuid
+  category        String?
+  tags            String[]
+  isVerified      Boolean  @default(false) @map("is_verified")
+  isMonetized     Boolean  @default(false) @map("is_monetized")
+  subscriberCount Int      @default(0) @map("subscriber_count")
+  videoCount      Int      @default(0) @map("video_count")
+  totalViewCount  BigInt   @default(0) @map("total_view_count")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  owner         User           @relation(fields: [ownerId], references: [id])
+  videos        Video[]
+  playlists     Playlist[]
+  subscriptions Subscription[]
+  earnings      CreatorEarning[]
+  tips          Tip[]
+
+  @@index([ownerId])
+  @@map("channels")
+}
+
+model Subscription {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscriberId     String   @map("subscriber_id") @db.Uuid
+  channelId        String   @map("channel_id") @db.Uuid
+  notificationPref String   @default("all") @map("notification_pref")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  subscriber User    @relation("Subscriber", fields: [subscriberId], references: [id], onDelete: Cascade)
+  channel    Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriberId, channelId])
+  @@index([subscriberId])
+  @@index([channelId])
+  @@map("subscriptions")
+}
+
+model Video {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channelId          String          @map("channel_id") @db.Uuid
+  uploaderId         String          @map("uploader_id") @db.Uuid
+  title              String          @db.VarChar(200)
+  description        String?
+  vrType             VRType          @map("vr_type")
+  fieldOfView        Int             @default(360) @map("field_of_view")
+  isStereo           Boolean         @default(false) @map("is_stereo")
+  audioType          AudioType       @default(ambisonics) @map("audio_type")
+  status             VideoStatus     @default(uploading)
+  durationSeconds    Int?            @map("duration_seconds")
+  thumbnailUrl       String?         @map("thumbnail_url")
+  previewUrl         String?         @map("preview_url")
+  rawFileKey         String?         @map("raw_file_key")
+  hlsManifestUrl     String?         @map("hls_manifest_url")
+  dashManifestUrl    String?         @map("dash_manifest_url")
+  availableQualities String[]        @map("available_qualities")
+  tags               String[]
+  category           String?
+  language           String?         @db.Char(5)
+  visibility         VideoVisibility @default(public)
+  ageRestricted      Boolean         @default(false) @map("age_restricted")
+  viewCount          BigInt          @default(0) @map("view_count")
+  likeCount          Int             @default(0) @map("like_count")
+  dislikeCount       Int             @default(0) @map("dislike_count")
+  commentCount       Int             @default(0) @map("comment_count")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  publishedAt        DateTime?       @map("published_at")
+
+  channel      Channel        @relation(fields: [channelId], references: [id])
+  uploader     User           @relation("VideoUploader", fields: [uploaderId], references: [id])
+  captions     VideoCaption[]
+  chapters     VideoChapter[]
+  likes        Like[]
+  comments     Comment[]
+  watchHistory WatchHistory[]
+  watchLater   WatchLater[]
+  playlistItems PlaylistVideo[]
+  vrSessions   VRSession[]
+  hostedRooms  VRRoom[]
+
+  @@index([channelId])
+  @@index([status])
+  @@index([visibility])
+  @@index([createdAt(sort: Desc)])
+  @@index([viewCount(sort: Desc)])
+  @@map("videos")
+}
+
+model VideoCaption {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId         String  @map("video_id") @db.Uuid
+  language        String  @db.Char(5)
+  label           String?
+  vttUrl          String  @map("vtt_url")
+  isAutoGenerated Boolean @default(false) @map("is_auto_generated")
+  isDefault       Boolean @default(false) @map("is_default")
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId])
+  @@map("video_captions")
+}
+
+model VideoChapter {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId      String  @map("video_id") @db.Uuid
+  title        String  @db.VarChar(100)
+  startSeconds Int     @map("start_seconds")
+  thumbnailUrl String? @map("thumbnail_url")
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId])
+  @@map("video_chapters")
+}
+
+model Playlist {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String             @map("owner_id") @db.Uuid
+  channelId    String?            @map("channel_id") @db.Uuid
+  title        String             @db.VarChar(200)
+  description  String?
+  thumbnailUrl String?            @map("thumbnail_url")
+  visibility   PlaylistVisibility @default(public)
+  videoCount   Int                @default(0) @map("video_count")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  owner   User      @relation(fields: [ownerId], references: [id])
+  channel Channel?  @relation(fields: [channelId], references: [id])
+  videos  PlaylistVideo[]
+
+  @@index([ownerId])
+  @@map("playlists")
+}
+
+model PlaylistVideo {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  playlistId String   @map("playlist_id") @db.Uuid
+  videoId    String   @map("video_id") @db.Uuid
+  position   Int
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  video    Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, videoId])
+  @@map("playlist_videos")
+}
+
+model Like {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  videoId   String   @map("video_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([videoId])
+  @@map("likes")
+}
+
+model Comment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  videoId     String   @map("video_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  content     String
+  isPinned    Boolean  @default(false) @map("is_pinned")
+  isModerated Boolean  @default(false) @map("is_moderated")
+  likeCount   Int      @default(0) @map("like_count")
+  replyCount  Int      @default(0) @map("reply_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video   Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([videoId, createdAt(sort: Desc)])
+  @@map("comments")
+}
+
+model WatchHistory {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  videoId        String   @map("video_id") @db.Uuid
+  watchedSeconds Int      @default(0) @map("watched_seconds")
+  completed      Boolean  @default(false)
+  vrSessionId    String?  @map("vr_session_id") @db.Uuid
+  headsetType    String?  @map("headset_type")
+  lastWatchedAt  DateTime @default(now()) @map("last_watched_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([userId, lastWatchedAt(sort: Desc)])
+  @@map("watch_history")
+}
+
+model WatchLater {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  videoId String   @map("video_id") @db.Uuid
+  addedAt DateTime @default(now()) @map("added_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@map("watch_later")
+}
+
+model VRSession {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  videoId         String?   @map("video_id") @db.Uuid
+  roomId          String?   @map("room_id") @db.Uuid
+  headsetType     String?   @map("headset_type")
+  headsetModel    String?   @map("headset_model")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  endedAt         DateTime? @map("ended_at")
+  watchSeconds    Int       @default(0) @map("watch_seconds")
+  environmentUsed String?   @map("environment_used")
+  qualityUsed     String?   @map("quality_used")
+
+  user  User   @relation(fields: [userId], references: [id])
+  video Video? @relation(fields: [videoId], references: [id])
+  room  VRRoom? @relation(fields: [roomId], references: [id])
+
+  @@index([userId])
+  @@map("vr_sessions")
+}
+
+model VRRoom {
+  id                      String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hostId                  String       @map("host_id") @db.Uuid
+  videoId                 String       @map("video_id") @db.Uuid
+  name                    String?
+  accessCode              String?      @map("access_code")
+  isPublic                Boolean      @default(true) @map("is_public")
+  maxParticipants         Int          @default(20) @map("max_participants")
+  currentParticipants     Int          @default(0) @map("current_participants")
+  playbackPositionSeconds Int          @default(0) @map("playback_position_seconds")
+  isPlaying               Boolean      @default(false) @map("is_playing")
+  environment             String       @default("luxury-cinema")
+  status                  VRRoomStatus @default(active)
+  createdAt               DateTime     @default(now()) @map("created_at")
+  endedAt                 DateTime?    @map("ended_at")
+
+  host         User               @relation("VRRoomHost", fields: [hostId], references: [id])
+  video        Video              @relation(fields: [videoId], references: [id])
+  participants VRRoomParticipant[]
+  sessions     VRSession[]
+
+  @@index([status])
+  @@map("vr_rooms")
+}
+
+model VRRoomParticipant {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomId    String    @map("room_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  avatarUrl String?   @map("avatar_url")
+  positionX Decimal   @default(0) @map("position_x") @db.Decimal(8, 4)
+  positionY Decimal   @default(0) @map("position_y") @db.Decimal(8, 4)
+  positionZ Decimal   @default(0) @map("position_z") @db.Decimal(8, 4)
+  joinedAt  DateTime  @default(now()) @map("joined_at")
+  leftAt    DateTime? @map("left_at")
+
+  room VRRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@map("vr_room_participants")
+}
+
+model Notification {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String           @map("recipient_id") @db.Uuid
+  senderId    String?          @map("sender_id") @db.Uuid
+  type        NotificationType
+  title       String?
+  body        String?
+  actionUrl   String?          @map("action_url")
+  imageUrl    String?          @map("image_url")
+  isRead      Boolean          @default(false) @map("is_read")
+  metadata    Json?
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender    User? @relation("NotificationSender", fields: [senderId], references: [id])
+
+  @@index([recipientId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model SubscriptionPlan {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          SubscriptionTier
+  priceUsd      Decimal          @map("price_usd") @db.Decimal(10, 2)
+  billingPeriod BillingPeriod    @map("billing_period")
+  features      Json
+  stripePriceId String           @unique @map("stripe_price_id")
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  userSubscriptions UserSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model UserSubscription {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String   @unique @map("user_id") @db.Uuid
+  planId               String   @map("plan_id") @db.Uuid
+  stripeSubscriptionId String?  @unique @map("stripe_subscription_id")
+  stripeCustomerId     String?  @map("stripe_customer_id")
+  status               String   @default("active")
+  currentPeriodStart   DateTime @map("current_period_start")
+  currentPeriodEnd     DateTime @map("current_period_end")
+  cancelAtPeriodEnd    Boolean  @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  user User             @relation(fields: [userId], references: [id])
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@map("user_subscriptions")
+}
+
+model CreatorEarning {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channelId           String       @map("channel_id") @db.Uuid
+  periodStart         DateTime     @map("period_start") @db.Date
+  periodEnd           DateTime     @map("period_end") @db.Date
+  adRevenue           Decimal      @default(0) @map("ad_revenue") @db.Decimal(12, 4)
+  subscriptionRevenue Decimal      @default(0) @map("subscription_revenue") @db.Decimal(12, 4)
+  tipRevenue          Decimal      @default(0) @map("tip_revenue") @db.Decimal(12, 4)
+  totalRevenue        Decimal      @default(0) @map("total_revenue") @db.Decimal(12, 4)
+  payoutStatus        PayoutStatus @default(pending) @map("payout_status")
+  payoutDate          DateTime?    @map("payout_date") @db.Date
+  createdAt           DateTime     @default(now()) @map("created_at")
+
+  channel Channel @relation(fields: [channelId], references: [id])
+
+  @@map("creator_earnings")
+}
+
+model Tip {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  senderId              String   @map("sender_id") @db.Uuid
+  channelId             String   @map("channel_id") @db.Uuid
+  videoId               String?  @map("video_id") @db.Uuid
+  amountUsd             Decimal  @map("amount_usd") @db.Decimal(10, 2)
+  message               String?
+  stripePaymentIntentId String?  @map("stripe_payment_intent_id")
+  status                String   @default("pending")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  sender  User    @relation("TipSender", fields: [senderId], references: [id])
+  channel Channel @relation(fields: [channelId], references: [id])
+
+  @@map("tips")
+}
+
+model ContentReport {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId  String?      @map("reporter_id") @db.Uuid
+  contentType ContentType  @map("content_type")
+  contentId   String       @map("content_id") @db.Uuid
+  reason      String
+  description String?
+  status      ReportStatus @default(pending)
+  reviewedBy  String?      @map("reviewed_by") @db.Uuid
+  reviewedAt  DateTime?    @map("reviewed_at")
+  actionTaken String?      @map("action_taken")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  reporter User? @relation("Reporter", fields: [reporterId], references: [id])
+  reviewer User? @relation("Reviewer", fields: [reviewedBy], references: [id])
+
+  @@map("content_reports")
+}
+
+model ModerationAction {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  moderatorId   String    @map("moderator_id") @db.Uuid
+  targetType    String    @map("target_type")
+  targetId      String    @map("target_id") @db.Uuid
+  action        String
+  reason        String?
+  durationHours Int?      @map("duration_hours")
+  expiresAt     DateTime? @map("expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  moderator User @relation("Moderator", fields: [moderatorId], references: [id])
+
+  @@map("moderation_actions")
+}
